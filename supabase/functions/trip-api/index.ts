@@ -33,4 +33,4 @@ const origins = (env.get('TRIP_ALLOWED_ORIGINS') || 'http://127.0.0.1:5173,http:
 // https://docs.deno.com/api/deno/~/Deno.serve
 const port = Number(env.get('TRIP_HTTP_PORT') || 8000);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid TRIP_HTTP_PORT.');
-Deno.serve({ hostname: env.get('TRIP_HTTP_HOST') || env.get('TRIP_BIND_HOST') || '0.0.0.0', port }, createHandler(rpc, origins));
+Deno.serve({ hostname: env.get('TRIP_HTTP_HOST') || env.get('TRIP_BIND_HOST') || '0.0.0.0', port }, createHandler(rpc, origins, secret));

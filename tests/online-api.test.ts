@@ -61,7 +61,7 @@ describe('online API with actual PostgreSQL migrations', () => {
         throw error;
       }
     };
-    handle = createHandler(rpc, [origin]);
+    handle = createHandler(rpc, [origin], 'test-connector-secret');
   }, 30_000);
   beforeEach(async () => {
     await db.exec('truncate trip_private.trips cascade; truncate trip_private.request_limits; update trip_private.settings set creation_enabled = true;');
@@ -71,6 +71,23 @@ describe('online API with actual PostgreSQL migrations', () => {
     session = created.sessionToken; ownerToken = created.ownerToken; state = created.snapshot;
   });
   afterAll(async () => { await db?.close(); });
+
+  test.each(['read', 'write'])('issues a revocable, trip-bound %s connector key only to the owner', async (scope) => {
+    const { grokSession } = await import('../supabase/functions/_shared/grok-key.ts');
+    const editor = await invite('editor');
+    expect((await call('/connector-keys', 'POST', { scope }, editor.sessionToken)).status).toBe(403);
+    expect((await call('/connector-keys', 'POST', { scope: 'admin' })).ok).toBe(false);
+    const res = await call('/connector-keys', 'POST', { scope });
+    expect(res.status).toBe(201);
+    const { id, key } = await res.json();
+    const [prefix, random] = key.split('.');
+    expect(prefix).toBe(`grok_${state.data.trip.id}`);
+    expect((await call('/trip', 'GET', undefined, random)).status).toBe(401);
+    const sessionToken = await grokSession(random, 'test-connector-secret');
+    expect((await load(sessionToken)).session.role).toBe(scope === 'read' ? 'viewer' : 'editor');
+    expect((await call(`/invites/${id}`, 'DELETE')).ok).toBe(true);
+    expect((await call('/trip', 'GET', undefined, sessionToken)).status).toBe(401);
+  });
 
   async function history(credential = session, before: string | null = null): Promise<HistoryPage> {
     const response = await call('/history', 'POST', { before }, credential);

@@ -41,6 +41,8 @@ essa senha, sem geração ou cadastro manual. Veja [acesso local](docs/master-ke
 
 A shared Belgium trip planner with a calendar, saved places, private and shared notes, a packing list, and a fresh departure checklist for each move. The editable visual proposal is in `belgium-trip-proposal.excalidraw`.
 
+To connect Grok chat to one trip, generate a scoped API key on Share. See [Grok connector setup](docs/grok-connector.md).
+
 ## Run locally
 
 Use Node 24 or later, preferably the current Node 24 LTS release.

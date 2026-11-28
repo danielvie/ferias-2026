@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTrip } from '../../app/TripContext';
-import { api, tripLink } from '../../app/api';
+import { api, isOnlineBackend, tripLink } from '../../app/api';
+import { ConnectorKeys } from './ConnectorKeys';
 import './sharing.css';
 
 export function SharingPage() {
@@ -59,6 +60,7 @@ export function SharingPage() {
         {typeof location !== 'undefined' && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) &&
           <p className="places-warning">This is a localhost link. It only works on this computer, not on someone else's device.</p>}
       </section> : <p>This access is read-only. Ask a trip owner or editor for the invitation link to join as a participant.</p>}
+      {isOnlineBackend && snapshot.session.role === 'owner' && <ConnectorKeys key={`${snapshot.data.trip.id}:${snapshot.session.id}`} />}
     </div>
   );
 }

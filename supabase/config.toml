@@ -36,3 +36,8 @@ enabled = false
 [functions.trip-api]
 # Application capabilities are checked by the handler, not Supabase Auth JWTs.
 verify_jwt = false
+
+[functions.grok-mcp]
+# The function authenticates each request with a trip-scoped connector key.
+verify_jwt = false
+import_map = "./functions/grok-mcp/deno.json"
