@@ -110,17 +110,18 @@ export function createHandler(rpc: Rpc, allowedOrigins: string[], connectorSecre
       }
       if (!sessionHash) throw new HttpError(401, 'Open a valid trip link to continue.');
       if (path === '/connector-keys' && request.method === 'POST') {
-        check(body.scope === 'read' || body.scope === 'write', 'Select read or write access.');
+        const manage = body.scope === 'manage';
+        check(manage || body.scope === 'read' || body.scope === 'write', 'Select a valid key scope.');
         if (!connectorSecret) throw new HttpError(503, 'Connector keys are unavailable.');
         const random = token(), invitation = token();
-        const internalSession = await grokSession(random, connectorSecret);
+        const internalSession = await grokSession(random, connectorSecret, manage);
         // trip_invite authorizes the owner and creates an independently revocable member.
-        const name = keyNamePrefix + crypto.randomUUID().slice(0, 8);
+        const name = keyNamePrefix + (manage ? 'plan · ' : '') + crypto.randomUUID().slice(0, 8);
         const { id } = await rpc('trip_invite', { p_session_hash: sessionHash, p_link_hash: await hash(invitation),
           p_input: { name, role: body.scope === 'read' ? 'viewer' : 'editor', eventIds: [], placeIds: [] } }) as { id: string };
         try {
           const state = await rpc('trip_open_online', { p_link_hash: await hash(invitation), p_session_hash: await hash(internalSession) }) as State;
-          return reply({ id, name, key: `grok_${state.data.trip.id}.${random}` }, 201);
+          return reply({ id, name, key: `${manage ? 'grok_plan' : 'grok'}_${state.data.trip.id}.${random}` }, 201);
         } catch (cause) {
           await rpc('trip_revoke_member', { p_session_hash: sessionHash, p_member_id: id });
           throw cause;

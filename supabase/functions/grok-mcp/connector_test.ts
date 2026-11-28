@@ -32,11 +32,11 @@ const state: TripSnapshot = {
   },
 };
 const read = async () => state;
-async function rpc(handler: ReturnType<typeof connector>, method: string, params = {}) {
+async function rpc(handler: ReturnType<typeof connector>, method: string, params = {}, key = apiKey) {
   const response = await handler(
     new Request('https://demo.test/mcp', {
       method: 'POST',
-      headers: { 'x-trip-api-key': apiKey, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+      headers: { 'x-trip-api-key': key, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
     }),
   );
@@ -104,6 +104,24 @@ Deno.test('private writer maps both tools to revision-checked trip commands', as
     status: 'done',
     assignee: 'Private name',
   }]]);
+});
+Deno.test('manage key reads shared plan and writes validated plan commands without upgrading checklist keys', async () => {
+  const planKey = apiKey.replace('grok_', 'grok_plan_');
+  const saved: unknown[] = [];
+  const shared = { id: 'shared', visibility: 'trip' as const, title: 'Lunch', body: 'Meet at noon', authorId: 'a', authorName: 'A', updatedAt: '', linkType: 'trip' as const, linkId: '', comments: [] };
+  const handler = keyedConnector(async () => ({ read: async () => ({ ...state, data: { ...state.data, notes: [shared, { ...shared, id: 'hidden', visibility: 'private' }] } }), save: async (_, c) => { saved.push(c); } }));
+  const tools = async (key: string) => (await rpc(handler, 'tools/list', {}, key)).result.tools.map((t: {name:string}) => t.name);
+  assert.ok(!(await tools(apiKey)).includes('edit_trip_plan'));
+  assert.ok((await tools(planKey)).includes('edit_trip_plan'));
+  const plan = await rpc(handler, 'tools/call', { name: 'read_trip_plan', arguments: {} }, planKey);
+  assert.deepEqual(JSON.parse(plan.result.content[0].text).notes, [shared]);
+  const edit = async (command: unknown, revision = 3) => (await rpc(handler, 'tools/call', { name: 'edit_trip_plan', arguments: { revision, command } }, planKey)).result;
+  const changes = [{ type: 'visit.dates', id: 'city', arrivalDate: '2026-07-01', departureDate: '2026-07-02' }, { type: 'note.save', note: { id: '', title: 'Lunch', body: 'Meet at noon', visibility: 'trip', linkType: 'trip', linkId: '' } }, { type: 'event.save', event: { id: '', title: 'Walk', cityId: 'city', date: '2026-07-01', startTime: '', endTime: '', kind: 'activity', status: 'tentative', placeId: '', description: '' } }, { type: 'checklist.item.delete', id: 'i', checklistId: 'packing' }];
+  for (const c of changes) assert.ok(!(await edit(c)).isError);
+  assert.ok((await edit(changes[0], 2)).isError);
+  assert.ok((await edit({ type: 'note.delete', id: 'hidden' })).isError);
+  assert.ok((await edit({ type: 'trip.delete', id: tripId })).isError);
+  assert.deepEqual(saved, changes);
 });
 Deno.test('trip client pins the configured trip and does not forward upstream error details', async () => {
   const original = globalThis.fetch;

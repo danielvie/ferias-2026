@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, grokConnectorUrl } from '../../app/api';
 
-type Scope = 'read' | 'write';
+type Scope = 'read' | 'write' | 'manage';
 type KeyInfo = { id: string; name: string; scope: Scope };
 
 export function ConnectorKeys() {
@@ -14,7 +14,7 @@ export function ConnectorKeys() {
   useEffect(() => {
     let active = true;
     api.invites().then(list => {
-      if (active) setKeys(list.filter(i => i.name.startsWith('Grok API key · ')).map(i => ({ id: i.id, name: i.name, scope: i.role === 'editor' ? 'write' : 'read' })));
+      if (active) setKeys(list.filter(i => i.name.startsWith('Grok API key · ')).map(i => ({ id: i.id, name: i.name, scope: i.role === 'viewer' ? 'read' : i.name.startsWith('Grok API key · plan · ') ? 'manage' : 'write' })));
     }).catch(() => { if (active) setMessage('Could not load existing keys. Reopen Share to retry.'); })
       .finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
@@ -39,9 +39,9 @@ export function ConnectorKeys() {
   return <section className="panel stack" aria-labelledby="connector-heading">
     <h2 id="connector-heading">Grok API keys</h2>
     <label className="field">Key access<select value={scope} disabled={busy} onChange={e => setScope(e.target.value as Scope)}>
-      <option value="read">Read only</option><option value="write">Read and write checklists</option>
+      <option value="read">Read only</option><option value="write">Read and write checklists</option><option value="manage">Manage trip plan</option>
     </select></label>
-    <p>{scope === 'read' ? 'Read the itinerary and checklists for this trip.' : 'Read the itinerary and checklists, add checklist items, and change their status.'}</p>
+    <p>{scope === 'read' ? 'Read the itinerary and checklists for this trip.' : scope === 'manage' ? 'Create, edit and delete plan entries, including activities, cities, shared notes, places and checklists. Cannot manage access or delete the trip.' : 'Read the itinerary and checklists, add checklist items, and change their status.'}</p>
     <div className="actions"><button type="button" className="button" disabled={busy} onClick={() => void generate()}>Generate API key</button></div>
     {issued && <>
       <label className="field">New API key (shown once)<input ref={field} readOnly value={issued.key} autoComplete="off" spellCheck={false} onFocus={e => e.target.select()} /></label>

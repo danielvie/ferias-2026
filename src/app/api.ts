@@ -86,7 +86,7 @@ export function tripLink(token: string, kind: 'access' | 'join' = 'access') {
 export const grokConnectorUrl = `${projectUrl}/functions/v1/grok-mcp`;
 
 export const api = {
-  createConnectorKey: (scope: 'read' | 'write') => request<{ id: string; key: string; name: string }>('/connector-keys',
+  createConnectorKey: (scope: 'read' | 'write' | 'manage') => request<{ id: string; key: string; name: string }>('/connector-keys',
     { method: 'POST', body: JSON.stringify({ scope }) }),
   load: () => load(rememberedTrips.capture()),
   resume: (id: string) => {

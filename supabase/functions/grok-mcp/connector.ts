@@ -3,12 +3,12 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { z } from 'zod';
 import type { TripCommand, TripSnapshot } from '../../../shared/model.ts';
 
-type ChecklistCommand = Extract<TripCommand, { type: 'checklist.item.add' | 'checklist.item.update' }>;
+import { registerPlanTools } from './plan.ts';
 export interface TripReader {
   read(): Promise<TripSnapshot>;
 }
 export interface TripWriter {
-  save(revision: number, command: ChecklistCommand): Promise<void>;
+  save(revision: number, command: TripCommand): Promise<void>;
 }
 
 // Call only with a server-selected session. No MCP argument selects a trip or supplies credentials.
@@ -29,6 +29,10 @@ export function tripClient(
     });
     if (!response.ok) {
       if ([401, 403].includes(response.status)) throw new DOMException('Trip access unavailable.', 'TripAccessDenied');
+      if (response.status === 422) {
+        const failure = await response.json();
+        throw new Error(typeof failure.error === 'string' ? failure.error : 'Invalid trip plan change.');
+      }
       throw new Error(
         response.status === 409 ? 'Trip changed. Read it again before editing.' : 'Trip access unavailable.',
       );
@@ -51,7 +55,7 @@ const result = (value: unknown) => ({ content: [{ type: 'text' as const, text: J
 const id = z.string().min(1).max(128);
 const revision = z.number().int().nonnegative();
 
-export function connector(reader: TripReader, writer?: TripWriter) {
+export function connector(reader: TripReader, writer?: TripWriter, manage = false) {
   return async (req: Request) => {
     // No streaming or browser-origin access is needed by the Grok server.
     if (req.headers.has('origin')) return new Response(null, { status: 403 });
@@ -91,6 +95,7 @@ export function connector(reader: TripReader, writer?: TripWriter) {
         })),
       });
     });
+    if (manage && writer) registerPlanTools(server, reader, writer);
     if (writer) {
       const current = async (expected: number) => {
         const state = await reader.read();

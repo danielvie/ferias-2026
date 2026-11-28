@@ -8,5 +8,5 @@ const key = env.get('SUPABASE_ANON_KEY') || JSON.parse(env.get('SUPABASE_PUBLISH
 const secret = JSON.parse(env.get('SUPABASE_SECRET_KEYS') || '{}').default
   || env.get('SUPABASE_SECRET_KEY') || env.get('SUPABASE_SERVICE_ROLE_KEY');
 if (!url || !key || !secret) throw new Error('Connector configuration unavailable.');
-Deno.serve(keyedConnector(async (random, tripId) =>
-  tripClient(`${url}/functions/v1/trip-api`, key, await grokSession(random, secret), tripId)));
+Deno.serve(keyedConnector(async (random, tripId, manage) =>
+  tripClient(`${url}/functions/v1/trip-api`, key, await grokSession(random, secret, manage), tripId)));
